@@ -14,16 +14,31 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Install linter
+        run: pip install ruff
+
+      - name: Lint Python code
+        run: ruff check --select E9,F63,F7,F82 .
+
       - name: Prepare environment
         run: cp .env.example .env
 
       - name: Build and start containers
         run: docker compose up -d --build
 
-      - name: Check application
+      - name: Test application
         run: |
           curl --fail --retry 20 --retry-delay 3 --retry-all-errors http://127.0.0.1:8000/health
           curl --fail http://127.0.0.1:8000/projects
+          curl --fail http://127.0.0.1:8000/diagrams
+          curl --fail http://127.0.0.1:8000/entities
+          curl --fail http://127.0.0.1:8000/attributes
+          curl --fail http://127.0.0.1:8000/relationships
 
       - name: Show logs
         if: always()
