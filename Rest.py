@@ -302,3 +302,10 @@ def export_sql(id: int, db: Session = Depends(get_db)):
         "dialect": "PostgreSQL",
         "sql": generate_sql(db, id)
     }
+
+from database import Base, engine
+import models
+
+@app.on_event("startup")
+def initialize_database():
+    Base.metadata.create_all(bind=engine)
