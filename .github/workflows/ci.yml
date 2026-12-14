@@ -30,6 +30,11 @@ jobs:
           DATABASE_URL: "sqlite:///:memory:"
         run: python -m pytest tests/test_core.py -v
 
+      - name: Run digital twin tests
+        env:
+          DATABASE_URL: "sqlite:///:memory:"
+        run: python -m pytest tests/test_digital_twin.py -v
+
       - name: Prepare environment
         run: cp .env.example .env
 
