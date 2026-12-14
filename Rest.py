@@ -309,3 +309,8 @@ import models
 @app.on_event("startup")
 def initialize_database():
     Base.metadata.create_all(bind=engine)
+
+# Мониторинг приложения
+from prometheus_fastapi_instrumentator import Instrumentator
+
+Instrumentator().instrument(app).expose(app)
