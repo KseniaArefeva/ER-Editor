@@ -33,3 +33,7 @@ class RelationshipCreate(BaseModel):
     source_entity_id: int = Field(gt=0)
     target_entity_id: int = Field(gt=0)
     cardinality: str = Field(pattern=r"^(1:1|1:N|N:1|N:M)$")
+
+
+class DiagramPredictionRequest(BaseModel):
+    diagram_id: int = Field(gt=0)

@@ -3,8 +3,13 @@ from fastapi import FastAPI, Depends, HTTPException
 from sqlalchemy.orm import Session
 
 from database import get_db
-from models import Project
-from schemas import ProjectCreate
+from digital_twin import (
+    DEFAULT_MODEL_PATH,
+    load_model_bundle,
+    predict_duration_ms,
+)
+from models import Attribute, Entity, Project, Relationship
+from schemas import DiagramPredictionRequest, ProjectCreate
 
 app = FastAPI(
     title="ER Diagram Editor",
@@ -251,6 +256,69 @@ def validate(id: int, db: Session = Depends(get_db)):
         raise HTTPException(404, "Diagram not found")
 
     return validate_diagram(db, id)
+
+
+@app.post("/predict", tags=["Digital Twin"])
+def predict_validation_time(
+    data: DiagramPredictionRequest,
+    db: Session = Depends(get_db),
+):
+    if db.get(Diagram, data.diagram_id) is None:
+        raise HTTPException(404, "Diagram not found")
+
+    entities = db.query(Entity).filter_by(
+        diagram_id=data.diagram_id
+    ).all()
+    entity_ids = [entity.id for entity in entities]
+    attributes_count = (
+        db.query(Attribute).filter(
+            Attribute.entity_id.in_(entity_ids)
+        ).count()
+        if entity_ids
+        else 0
+    )
+    relationships_count = db.query(Relationship).filter_by(
+        diagram_id=data.diagram_id
+    ).count()
+
+    try:
+        model_bundle = load_model_bundle(DEFAULT_MODEL_PATH)
+    except FileNotFoundError as error:
+        raise HTTPException(
+            503,
+            "Digital twin is not trained; run digital_twin.py first",
+        ) from error
+
+    estimated_duration_ms = predict_duration_ms(
+        model_bundle,
+        entities_count=len(entities),
+        attributes_count=attributes_count,
+        relationships_count=relationships_count,
+    )
+    ranges = model_bundle["training_ranges"]
+    within_training_range = all(
+        ranges[feature][0] <= value <= ranges[feature][1]
+        for feature, value in (
+            ("entities_count", len(entities)),
+            ("attributes_count", attributes_count),
+            ("relationships_count", relationships_count),
+        )
+    )
+
+    return {
+        "diagram_id": data.diagram_id,
+        "estimated_duration_ms": estimated_duration_ms,
+        "features": {
+            "entities_count": len(entities),
+            "attributes_count": attributes_count,
+            "relationships_count": relationships_count,
+        },
+        "within_training_range": within_training_range,
+        "model_metrics": {
+            "mae_ms": model_bundle["mae_ms"],
+            "rmse_ms": model_bundle["rmse_ms"],
+        },
+    }
 
 
 from foreign_keys import check_foreign_keys
